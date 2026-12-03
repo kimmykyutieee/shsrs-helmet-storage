@@ -18,7 +18,6 @@ import { staticStyles, dynamicStyles } from './components/app.styles';
 import RootNavigator from './navigation/RootNavigator';
 
 const EMPTY = { me: null, users: [], res: [], slotReservations: [], slots: [], blocked: [], log: [], payments: [], notifications: [] };
-const RIDER_POLICY_KEY = 'shsrs_rider_policy_ack_v1';
 const homeRoute = (user) => user?.admin ? 'dashboard' : user?.finance ? 'financePending' : user?.security ? 'securityScan' : 'dashboard';
 
 function Root() {
@@ -94,21 +93,11 @@ function Root() {
   }, [me?.id, me?.admin, me?.finance, me?.security]);
 
   useEffect(() => {
-    let active = true;
     if (!me || me.admin || me.finance || me.security) {
       setRiderPolicyVisible(false);
-      return () => { active = false; };
+      return;
     }
-
-    AsyncStorage.getItem(`${RIDER_POLICY_KEY}_${me.id}`)
-      .then((acknowledged) => {
-        if (active) setRiderPolicyVisible(acknowledged !== 'true');
-      })
-      .catch((error) => {
-        console.error('Unable to check rider policy acknowledgement', error);
-        if (active) setRiderPolicyVisible(true);
-      });
-    return () => { active = false; };
+    setRiderPolicyVisible(true);
   }, [me?.id, me?.admin, me?.finance, me?.security]);
 
   if (netErr) {
@@ -139,16 +128,7 @@ function Root() {
   const nav = (n, arg = null) => setRoute({ n: n === 'home' ? 'login' : n, arg });
   navRef.current = nav;
   const toast = (m) => { setMsg(m); clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(''), 2800); };
-  const acknowledgeRiderPolicy = async () => {
-    if (!me?.id) return;
-    try {
-      await AsyncStorage.setItem(`${RIDER_POLICY_KEY}_${me.id}`, 'true');
-      setRiderPolicyVisible(false);
-    } catch (error) {
-      console.error('Unable to save rider policy acknowledgement', error);
-      toast('Unable to save your acknowledgment. Please try again.');
-    }
-  };
+  const acknowledgeRiderPolicy = () => setRiderPolicyVisible(false);
   const signIn = async (tok) => {
     setToken(tok);
     await AsyncStorage.setItem(TOKEN_KEY, tok);

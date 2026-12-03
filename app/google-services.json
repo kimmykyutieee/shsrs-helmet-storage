@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "718389022401",
+    "project_id": "helmate-a30b0",
+    "storage_bucket": "helmate-a30b0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:718389022401:android:f73df101cad832dbd44e40",
+        "android_client_info": {
+          "package_name": "com.helmate.shsrs"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAopyqN8y_9z1RT8UtfiKPmf-QPYZMSOBI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

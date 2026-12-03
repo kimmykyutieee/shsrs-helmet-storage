@@ -122,8 +122,8 @@ function DateTimeFields({ date, time, onDate, onTime, dateOnly = false }) {
         minimumDate: midnight,
         positiveButton: { label: 'OK' },
         negativeButton: { label: 'Cancel' },
-        onChange: (event, selectedDate) => {
-          if (event.type === 'set' && selectedDate) onDate(ymd(selectedDate));
+        onValueChange: (_event, selectedDate) => {
+          if (selectedDate) onDate(ymd(selectedDate));
         },
       });
       return;
@@ -184,7 +184,8 @@ function DateTimeFields({ date, time, onDate, onTime, dateOnly = false }) {
       {!dateOnly && show === 't' && (
         <DateTimePicker value={time ? dt(today(), time) : new Date()} mode="time"
           display={ios ? 'spinner' : 'default'} themeVariant="light"
-          onChange={(e, v) => { if (!ios) setShow(null); if (e.type !== 'dismissed' && v) onTime(hm(v)); }} />
+          onValueChange={(_event, value) => { if (!ios) setShow(null); if (value) onTime(hm(value)); }}
+          onDismiss={() => setShow(null)} />
       )}
       <InfoModal
         visible={show === 'd'}
@@ -196,13 +197,10 @@ function DateTimeFields({ date, time, onDate, onTime, dateOnly = false }) {
           <DateTimePicker value={dateDraft ? dt(dateDraft, '00:00') : new Date()} mode="date" minimumDate={midnight}
             display={ios ? 'inline' : 'default'} themeVariant="light"
             style={ios ? { width:'100%', maxWidth:320 } : undefined}
-            onChange={(event, selectedDate) => {
-              if (event.type === 'dismissed') {
-                cancelDate();
-                return;
-              }
+            onValueChange={(_event, selectedDate) => {
               if (selectedDate) setDateDraft(ymd(selectedDate));
-            }} />
+            }}
+            onDismiss={cancelDate} />
         </View>
         <View style={{ flexDirection:'row', justifyContent:'flex-end', marginTop:8 }}>
           <Btn small variant="outline" label="Cancel" onPress={cancelDate} />
@@ -213,18 +211,19 @@ function DateTimeFields({ date, time, onDate, onTime, dateOnly = false }) {
   );
 }
 
-function SlotGrid({ taken, blocked, sel, onSel, admin, onAdminTap, reservationCounts = {} }) {
+function SlotGrid({ taken, blocked, sel, onSel, admin, onAdminTap, reservationCounts = {}, availabilityStatus = {}, allowUnavailableSelection = false }) {
   const { c } = useApp();
   return (
     <View style={staticStyles.indexView21}>
       {SLOTS.map((n) => {
         const isBlocked = blocked.includes(n);
         const hasReservation = taken.has(n);
-        const dis = !admin && (isBlocked || taken.has(n));
+        const dis = !admin && (isBlocked || (taken.has(n) && (!allowUnavailableSelection || availabilityStatus[n] === 'Occupied')));
         const on = admin ? isBlocked : sel === n;
         const status = isBlocked ? 'Maintenance' : admin && hasReservation
           ? `${reservationCounts[n] || 0} reserved`
-          : hasReservation ? 'Reserved' : 'Available';
+          : !admin && availabilityStatus[n] ? availabilityStatus[n]
+            : hasReservation ? 'Reserved' : 'Available';
         const fg = on ? c.onPrimary : dis ? c.muted : c.text;
         return (
           <Pressable key={n} disabled={dis} onPress={() => (admin ? onAdminTap(n) : onSel(n))}

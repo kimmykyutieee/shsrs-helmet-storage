@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { View, Text, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -12,11 +12,55 @@ import { GOLD } from '../../shared/constants/theme';
 import { Shield, Gradient, Btn, Field, InfoModal } from '../../components';
 import { staticStyles, dynamicStyles } from '../../components/auth.styles';
 
+const PRIVACY_NOTICE_SECTIONS = [
+  {
+    title: 'What we collect',
+    items: [
+      'Your name, student or faculty ID number, course or position, email address, and phone number, taken from your USTP ID QR code and registration form.',
+      'Your password, stored in a protected (hashed) form.',
+      'Your reservation details, including locker, date, and time.',
+      'Your payment information, including the payment receipt you upload.',
+      'Your locker activity, such as when your helmet was stored and retrieved.',
+      'Notification settings needed to send you reminders.',
+    ],
+  },
+  {
+    title: 'Why we collect it',
+    items: [
+      'To verify your identity and create your account.',
+      'To reserve lockers and confirm your payments.',
+      'To enable locker access with your QR code and record helmet storage and retrieval.',
+      'To send notifications about your reservations.',
+      'To help Admin, Finance, and Security staff manage lockers and resolve disputes.',
+    ],
+  },
+  {
+    title: 'Who can see it',
+    items: [
+      'Only authorized SHSRS staff (Admin, Finance, and Security) can see your information, and only as needed for their work. We do not sell or share your information with outside parties.',
+    ],
+  },
+  {
+    title: 'How long we keep it and how we protect it',
+    items: [
+      'We keep your information only as long as needed to operate the service, and protect it with passwords, secure login, and access controls.',
+    ],
+  },
+  {
+    title: 'Your rights',
+    items: [
+      'You may ask to see, correct, or delete your personal information, object to its use, or withdraw your consent by contacting the SHSRS administrators.',
+    ],
+  },
+];
+
 function Auth({ reg }) {
   const { signIn, nav, toast, s, c, width } = useApp();
   const wide = width >= 900;
   const [f, setF] = useState({ e: '', phone: '', p: '', c: '' });
   const [er, setEr] = useState('');
+  const [privacyConsent, setPrivacyConsent] = useState(false);
+  const [showPrivacyNotice, setShowPrivacyNotice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passwordChangeToken, setPasswordChangeToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -36,6 +80,10 @@ function Auth({ reg }) {
   const [permission, requestPermission] = useCameraPermissions();
   const scanLock = useRef(false);
   const set = (k) => (v) => setF((o) => ({ ...o, [k]: v }));
+
+  useEffect(() => {
+    if (reg && identity) setShowPrivacyNotice(true);
+  }, [reg, identity]);
 
   const parseIdentityQr = (payload) => {
     if (typeof payload !== 'string' || !payload.trim()) return { error: 'invalid' };
@@ -106,6 +154,7 @@ function Auth({ reg }) {
     const e = f.e.trim().toLowerCase();
     if (reg) {
       if (!identity || !identityQr) return setEr('Scan your USTP student or faculty ID QR code before registering.');
+      if (!privacyConsent) return setEr('Please accept the data privacy consent to create an account.');
       if (!okMail(e)) return setEr('Please enter a valid email address.');
       if (!/^\+?[0-9\s()-]{7,30}$/.test(f.phone.trim())) return setEr('Please enter a valid phone number.');
       if (f.p.length < 8) return setEr('Password must be at least 8 characters.');
@@ -273,7 +322,7 @@ function Auth({ reg }) {
               ))}
 
               <View style={staticStyles.authView16}>
-                <Btn small fontFamily="NunitoSansBold" variant="outline" icon="refresh-outline" label="Scan again" onPress={() => { setIdentity(null); setIdentityQr(''); setEr(''); startScan(); }} />
+                <Btn small fontFamily="NunitoSansBold" variant="outline" icon="refresh-outline" label="Scan again" onPress={() => { setIdentity(null); setIdentityQr(''); setPrivacyConsent(false); setShowPrivacyNotice(false); setEr(''); startScan(); }} />
               </View>
             </View>
           ) : null}
@@ -283,6 +332,22 @@ function Auth({ reg }) {
           {reg && <Field label="Confirm password" icon="lock-closed-outline" fontFamily="NunitoSans" labelFontFamily="NunitoSansSemiBold" secure value={f.c} onChangeText={set('c')} placeholder="Repeat password" onSubmitEditing={submit} />}
         </>
       )}
+      {reg && identity && !passwordChangeToken ? (
+        <View style={staticStyles.authPrivacyConsent}>
+          <Ionicons name={privacyConsent ? 'checkmark-circle' : 'information-circle-outline'} size={21} color={privacyConsent ? c.gold : c.muted} />
+          <Text style={[s.muted, staticStyles.authPrivacyConsentText]}>
+            {privacyConsent ? 'Consent recorded. ' : 'Consent is required. Review the '}
+            <Text
+              accessibilityRole="link"
+              onPress={() => setShowPrivacyNotice(true)}
+              style={{ color:c.gold, fontWeight:'700', textDecorationLine:'underline' }}
+            >
+              Data Privacy Notice
+            </Text>
+            {privacyConsent ? '' : ' and tick the box to continue.'}
+          </Text>
+        </View>
+      ) : null}
       {er && (!reg || identity) ? <View style={dynamicStyles.authView9({ c })}><Ionicons name="alert-circle-outline" size={18} color={c.bad} /><Text style={dynamicStyles.authText10({ c })}>{er}</Text></View> : null}
       {passwordChangeToken
         ? <>
@@ -302,7 +367,7 @@ function Auth({ reg }) {
       {!passwordChangeToken ? (
         <Text style={dynamicStyles.authText19({ c })}>
           {reg ? 'Already registered? ' : 'Need an account? '}
-          <Text onPress={() => nav(reg ? 'login' : 'register')} style={dynamicStyles.authText20({ c })}>{reg ? 'Log in' : 'Register'}</Text>
+          <Text onPress={() => { setPrivacyConsent(false); nav(reg ? 'login' : 'register'); }} style={dynamicStyles.authText20({ c })}>{reg ? 'Log in' : 'Register'}</Text>
         </Text>
       ) : null}
     </View>
@@ -386,6 +451,49 @@ function Auth({ reg }) {
             </View>
           </>
         )}
+      </InfoModal>
+      <InfoModal visible={showPrivacyNotice} title="Data Privacy Notice" onClose={() => setShowPrivacyNotice(false)}>
+        <View>
+          <View style={staticStyles.authPrivacyPaper}>
+            <Text style={staticStyles.authPrivacyPaperTitle}>USTP Helmet Storage and Reservation System (HSRS)</Text>
+            <Text style={staticStyles.authPrivacyPaperIntro}>
+              HSRS respects your privacy and protects your personal information in line with the Data Privacy Act of 2012 (Republic Act No. 10173).
+            </Text>
+            {PRIVACY_NOTICE_SECTIONS.map((section) => (
+              <View key={section.title} style={staticStyles.authPrivacySection}>
+                <Text style={staticStyles.authPrivacySectionTitle}>{section.title}</Text>
+                {section.items.map((item) => (
+                  <View key={item} style={staticStyles.authPrivacyBulletRow}>
+                    <Text style={staticStyles.authPrivacyBullet}>•</Text>
+                    <Text style={staticStyles.authPrivacyPaperText}>{item}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+            <Text style={staticStyles.authPrivacyPaperOutro}>
+              By ticking the box and creating an account, you confirm that you have read this notice and consent to the collection and use of your personal information as described above.
+            </Text>
+          </View>
+          <View style={staticStyles.authPrivacyConsent}>
+            <TouchableOpacity
+              accessibilityRole="checkbox"
+              accessibilityLabel="I have read and agree to the Data Privacy Notice"
+              accessibilityState={{ checked:privacyConsent }}
+              onPress={() => setPrivacyConsent((checked) => !checked)}
+              style={staticStyles.authPrivacyConsentCheck}
+            >
+              <Ionicons name={privacyConsent ? 'checkbox' : 'square-outline'} size={21} color={privacyConsent ? c.gold : c.muted} />
+            </TouchableOpacity>
+            <Text style={[s.muted, staticStyles.authPrivacyConsentText]}>
+              I have read and agreed to the Data Privacy Notice, and I allow SHSRS to collect and use my personal information to create my account and provide the helmet locker service.
+            </Text>
+          </View>
+          {privacyConsent ? (
+            <Btn full label="I Agree & Continue" onPress={() => setShowPrivacyNotice(false)} />
+          ) : (
+            <Text style={[s.muted, staticStyles.authPrivacyContinueHint]}>Tick the box above to continue registration.</Text>
+          )}
+        </View>
       </InfoModal>
     </View>
   );

@@ -2,12 +2,14 @@
 import Constants from 'expo-constants';
 import { api } from './api';
 
+const isWeb = Platform.OS === 'web';
+const isExpoGo = Constants.appOwnership === 'expo';
 let Notifications = null;
 let Device = null;
-try { Notifications = require('expo-notifications'); } catch (_e) {}
-try { Device = require('expo-device'); } catch (_e) {}
-
-const isWeb = Platform.OS === 'web';
+if (!isWeb && !isExpoGo) {
+  try { Notifications = require('expo-notifications'); } catch (_e) {}
+  try { Device = require('expo-device'); } catch (_e) {}
+}
 let webPushSubscription = null;
 let notificationResponseListener = null;
 let notificationReceivedListener = null;
